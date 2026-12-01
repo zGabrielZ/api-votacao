@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,8 @@ public class AssociateService {
 
     private final AssociateRepository repository;
 
+    private final PasswordEncoder passwordEncoder;
+
     @Transactional
     public AssociateEntity create(AssociateEntity associateEntity) {
         log.info("Request to save associate : {}", associateEntity);
@@ -32,6 +35,7 @@ public class AssociateService {
         validateDuplicateDocumentNumber(associateEntity.getDocumentNumber());
         validateDuplicateEmail(associateEntity.getEmail());
 
+        associateEntity.setPassword(passwordEncoder.encode(associateEntity.getPassword()));
         associateEntity = repository.save(associateEntity);
         log.info("Saved associate : {}", associateEntity);
         return associateEntity;
