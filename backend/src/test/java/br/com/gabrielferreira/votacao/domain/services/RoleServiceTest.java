@@ -11,6 +11,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
+import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -57,5 +59,50 @@ class RoleServiceTest {
 
         assertEquals("Role not found with authority: " + authority, exception.getMessage());
         verify(repository).findByAuthority(authority);
+    }
+
+    @Test
+    void givenRoleExistsWhenFindByIdThenReturnRole() {
+        UUID id = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
+        RoleEntity role = RoleEntity.builder()
+                .idExternalUuid(id)
+                .description("Associate")
+                .authority("ROLE_ASSOCIATE")
+                .build();
+        when(repository.findByIdExternalUuid(id)).thenReturn(Optional.of(role));
+
+        RoleEntity foundRole = service.findById(id);
+
+        assertSame(role, foundRole);
+        assertEquals(id, foundRole.getIdExternalUuid());
+        verify(repository).findByIdExternalUuid(id);
+    }
+
+    @Test
+    void givenRoleDoesNotExistWhenFindByIdThenThrowRoleNotFoundException() {
+        UUID id = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
+        when(repository.findByIdExternalUuid(id)).thenReturn(Optional.empty());
+
+        RoleNotFoundException exception = assertThrows(
+                RoleNotFoundException.class,
+                () -> service.findById(id)
+        );
+
+        assertEquals("Role not found with ID: " + id, exception.getMessage());
+        verify(repository).findByIdExternalUuid(id);
+    }
+
+    @Test
+    void whenFindAllThenReturnRolesOrderedByAuthority() {
+        List<RoleEntity> roles = List.of(
+                RoleEntity.builder().authority("ROLE_ADMIN").build(),
+                RoleEntity.builder().authority("ROLE_ASSOCIATE").build()
+        );
+        when(repository.findAllByOrderByAuthorityAsc()).thenReturn(roles);
+
+        List<RoleEntity> foundRoles = service.findAll();
+
+        assertSame(roles, foundRoles);
+        verify(repository).findAllByOrderByAuthorityAsc();
     }
 }
