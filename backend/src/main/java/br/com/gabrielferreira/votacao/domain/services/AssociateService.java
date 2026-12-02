@@ -1,6 +1,7 @@
 package br.com.gabrielferreira.votacao.domain.services;
 
 import br.com.gabrielferreira.votacao.domain.entities.AssociateEntity;
+import br.com.gabrielferreira.votacao.domain.entities.RoleEntity;
 import br.com.gabrielferreira.votacao.domain.exceptions.AssociateNotFoundException;
 import br.com.gabrielferreira.votacao.domain.exceptions.BusinessException;
 import br.com.gabrielferreira.votacao.domain.exceptions.EntityInUseException;
@@ -17,6 +18,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -25,6 +28,8 @@ import java.util.UUID;
 public class AssociateService {
 
     private final AssociateRepository repository;
+
+    private final RoleService roleService;
 
     private final PasswordEncoder passwordEncoder;
 
@@ -35,6 +40,8 @@ public class AssociateService {
         validateDuplicateDocumentNumber(associateEntity.getDocumentNumber());
         validateDuplicateEmail(associateEntity.getEmail());
 
+        RoleEntity associateRole = roleService.findByAuthority("ROLE_ASSOCIATE");
+        associateEntity.setRoles(new HashSet<>(Set.of(associateRole)));
         associateEntity.setPassword(passwordEncoder.encode(associateEntity.getPassword()));
         associateEntity = repository.save(associateEntity);
         log.info("Saved associate : {}", associateEntity);

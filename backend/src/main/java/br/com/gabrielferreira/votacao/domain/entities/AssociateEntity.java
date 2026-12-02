@@ -8,6 +8,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.OffsetDateTime;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -43,6 +45,15 @@ public class AssociateEntity implements Serializable {
 
     @Column(name = "DOCUMENT_NUMBER", nullable = false, unique = true)
     private String documentNumber;
+
+    @Builder.Default
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "TB_ASSOCIATE_ROLE",
+            joinColumns = @JoinColumn(name = "ASSOCIATE_ID"),
+            inverseJoinColumns = @JoinColumn(name = "ROLE_ID")
+    )
+    private Set<RoleEntity> roles = new HashSet<>();
 
     @CreationTimestamp
     @Column(name = "CREATED_AT", nullable = false, updatable = false)

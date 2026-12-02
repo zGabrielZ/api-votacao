@@ -1,6 +1,7 @@
 package br.com.gabrielferreira.votacao.domain.services;
 
 import br.com.gabrielferreira.votacao.domain.entities.AssociateEntity;
+import br.com.gabrielferreira.votacao.domain.entities.RoleEntity;
 import br.com.gabrielferreira.votacao.domain.exceptions.AssociateNotFoundException;
 import br.com.gabrielferreira.votacao.domain.exceptions.BusinessException;
 import br.com.gabrielferreira.votacao.domain.exceptions.EntityInUseException;
@@ -27,6 +28,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,6 +50,9 @@ class AssociateServiceTest {
 
     @Mock
     private AssociateRepository repository;
+
+    @Mock
+    private RoleService roleService;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -107,6 +112,12 @@ class AssociateServiceTest {
                 .build();
 
         AssociateDuplicateCheck emptyCheck = () -> 0L;
+        RoleEntity associateRole = RoleEntity.builder()
+                .id(1L)
+                .description("Associate")
+                .authority("ROLE_ASSOCIATE")
+                .build();
+        when(roleService.findByAuthority("ROLE_ASSOCIATE")).thenReturn(associateRole);
         when(repository.existsDocumentNumber(documentNumber)).thenReturn(emptyCheck);
         when(repository.existsEmail("maria@email.com")).thenReturn(emptyCheck);
         when(repository.save(any(AssociateEntity.class))).thenAnswer(invocation -> {
@@ -123,6 +134,8 @@ class AssociateServiceTest {
         assertEquals("Maria Souza", saved.getName());
         assertEquals("maria@email.com", saved.getEmail());
         assertEquals(documentNumber, saved.getDocumentNumber());
+        assertEquals(Set.of(associateRole), saved.getRoles());
+        verify(roleService).findByAuthority("ROLE_ASSOCIATE");
         verify(repository).existsDocumentNumber(documentNumber);
         verify(repository).existsEmail("maria@email.com");
         verify(repository).save(any(AssociateEntity.class));

@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -22,6 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -43,6 +45,9 @@ class AssociateControllerIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private UUID associateIdInUse;
 
@@ -74,6 +79,15 @@ class AssociateControllerIntegrationTest {
                 .andExpect(jsonPath("$.name").value("Ana Costa"))
                 .andExpect(jsonPath("$.email").value("ana.costa@email.com"))
                 .andExpect(jsonPath("$.documentNumber").value(formatDocumentNumber(documentNumber)));
+
+        Integer associateRoleCount = jdbcTemplate.queryForObject("""
+                select count(*)
+                from TB_ASSOCIATE_ROLE ar
+                join TB_ASSOCIATE a on a.ID = ar.ASSOCIATE_ID
+                join TB_ROLE r on r.ID = ar.ROLE_ID
+                where a.EMAIL = ? and r.AUTHORITY = 'ROLE_ASSOCIATE'
+                """, Integer.class, "ana.costa@email.com");
+        assertEquals(1, associateRoleCount);
     }
 
     @Test
