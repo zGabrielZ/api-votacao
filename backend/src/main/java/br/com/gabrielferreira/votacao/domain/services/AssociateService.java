@@ -95,6 +95,34 @@ public class AssociateService {
         return associates;
     }
 
+    @Transactional
+    public void addRole(UUID associateId, UUID roleId) {
+        log.info("Request to add role with id : {} to associate with id : {}", roleId, associateId);
+        AssociateEntity associateEntity = findById(associateId);
+        RoleEntity roleEntity = roleService.findById(roleId);
+
+        associateEntity.getRoles().add(roleEntity);
+        repository.save(associateEntity);
+        log.info("Added role with id : {} to associate with id : {}", roleId, associateId);
+    }
+
+    @Transactional
+    public void removeRole(UUID associateId, UUID roleId) {
+        log.info("Request to remove role with id : {} from associate with id : {}", roleId, associateId);
+        AssociateEntity associateEntity = findById(associateId);
+        roleService.findById(roleId);
+
+        boolean hasRole = associateEntity.getRoles().stream()
+                .anyMatch(role -> roleId.equals(role.getIdExternalUuid()));
+        if (hasRole && associateEntity.getRoles().size() == 1) {
+            throw new BusinessException("Associate must have at least one role");
+        }
+
+        associateEntity.getRoles().removeIf(role -> roleId.equals(role.getIdExternalUuid()));
+        repository.save(associateEntity);
+        log.info("Removed role with id : {} from associate with id : {}", roleId, associateId);
+    }
+
     private void validateDuplicateDocumentNumber(String documentNumber) {
         AssociateDuplicateCheck result = repository.existsDocumentNumber(documentNumber);
         if (result != null && result.getTotalMatches() > 0) {

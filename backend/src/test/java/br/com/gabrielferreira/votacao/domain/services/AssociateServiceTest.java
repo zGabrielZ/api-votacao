@@ -5,6 +5,7 @@ import br.com.gabrielferreira.votacao.domain.entities.RoleEntity;
 import br.com.gabrielferreira.votacao.domain.exceptions.AssociateNotFoundException;
 import br.com.gabrielferreira.votacao.domain.exceptions.BusinessException;
 import br.com.gabrielferreira.votacao.domain.exceptions.EntityInUseException;
+import br.com.gabrielferreira.votacao.domain.exceptions.RoleNotFoundException;
 import br.com.gabrielferreira.votacao.domain.repositories.AssociateRepository;
 import br.com.gabrielferreira.votacao.domain.repositories.filter.associate.AssociateFilter;
 import br.com.gabrielferreira.votacao.domain.repositories.projection.AssociateDuplicateCheck;
@@ -37,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -357,5 +359,171 @@ class AssociateServiceTest {
         assertNotNull(result);
         assertEquals(1, result.getTotalElements());
         verify(repository).findAll(any(AssociateSpec.class), any(Pageable.class));
+    }
+
+    @Test
+    @Order(15)
+    void givenAssociateAndRoleExistWhenAddRoleThenAssignRole() {
+        UUID roleId = UUID.randomUUID();
+        RoleEntity role = RoleEntity.builder()
+                .id(2L)
+                .idExternalUuid(roleId)
+                .description("Administrator")
+                .authority("ROLE_ADMIN")
+                .build();
+        when(repository.findByIdExternalUuid(associateId)).thenReturn(Optional.of(associateEntity));
+        when(roleService.findById(roleId)).thenReturn(role);
+        when(repository.save(associateEntity)).thenReturn(associateEntity);
+
+        service.addRole(associateId, roleId);
+
+        assertEquals(Set.of(role), associateEntity.getRoles());
+        verify(repository).findByIdExternalUuid(associateId);
+        verify(roleService).findById(roleId);
+        verify(repository).save(associateEntity);
+    }
+
+    @Test
+    @Order(16)
+    void givenAssociateAlreadyHasRoleWhenAddRoleThenDoNotDuplicateRole() {
+        UUID roleId = UUID.randomUUID();
+        RoleEntity role = RoleEntity.builder()
+                .id(2L)
+                .idExternalUuid(roleId)
+                .description("Administrator")
+                .authority("ROLE_ADMIN")
+                .build();
+        associateEntity.getRoles().add(role);
+        when(repository.findByIdExternalUuid(associateId)).thenReturn(Optional.of(associateEntity));
+        when(roleService.findById(roleId)).thenReturn(role);
+        when(repository.save(associateEntity)).thenReturn(associateEntity);
+
+        service.addRole(associateId, roleId);
+
+        assertEquals(1, associateEntity.getRoles().stream()
+                .filter(assignedRole -> roleId.equals(assignedRole.getIdExternalUuid()))
+                .count());
+        verify(repository).save(associateEntity);
+    }
+
+    @Test
+    @Order(17)
+    void givenAssociateDoesNotExistWhenAddRoleThenThrowAssociateNotFoundException() {
+        UUID roleId = UUID.randomUUID();
+        when(repository.findByIdExternalUuid(associateId)).thenReturn(Optional.empty());
+
+        AssociateNotFoundException exception = assertThrows(
+                AssociateNotFoundException.class,
+                () -> service.addRole(associateId, roleId)
+        );
+
+        assertEquals("Associate not found with ID: " + associateId, exception.getMessage());
+        verify(roleService, never()).findById(roleId);
+        verify(repository, never()).save(any(AssociateEntity.class));
+    }
+
+    @Test
+    @Order(18)
+    void givenRoleDoesNotExistWhenAddRoleThenThrowRoleNotFoundException() {
+        UUID roleId = UUID.randomUUID();
+        when(repository.findByIdExternalUuid(associateId)).thenReturn(Optional.of(associateEntity));
+        when(roleService.findById(roleId)).thenThrow(new RoleNotFoundException(roleId));
+
+        assertThrows(RoleNotFoundException.class, () -> service.addRole(associateId, roleId));
+
+        verify(repository).findByIdExternalUuid(associateId);
+        verify(roleService).findById(roleId);
+        verify(repository, never()).save(any(AssociateEntity.class));
+    }
+
+    @Test
+    @Order(19)
+    void givenAssociateHasRoleWhenRemoveRoleThenRemoveRole() {
+        UUID roleId = UUID.randomUUID();
+        RoleEntity role = RoleEntity.builder()
+                .id(2L)
+                .idExternalUuid(roleId)
+                .description("Administrator")
+                .authority("ROLE_ADMIN")
+                .build();
+        RoleEntity anotherRole = RoleEntity.builder()
+                .id(3L)
+                .idExternalUuid(UUID.randomUUID())
+                .description("Moderator")
+                .authority("ROLE_MODERATOR")
+                .build();
+        associateEntity.getRoles().addAll(Set.of(role, anotherRole));
+        when(repository.findByIdExternalUuid(associateId)).thenReturn(Optional.of(associateEntity));
+        when(roleService.findById(roleId)).thenReturn(role);
+        when(repository.save(associateEntity)).thenReturn(associateEntity);
+
+        service.removeRole(associateId, roleId);
+
+        assertEquals(0, associateEntity.getRoles().stream()
+                .filter(assignedRole -> roleId.equals(assignedRole.getIdExternalUuid()))
+                .count());
+        assertEquals(Set.of(anotherRole), associateEntity.getRoles());
+        verify(repository).findByIdExternalUuid(associateId);
+        verify(roleService).findById(roleId);
+        verify(repository).save(associateEntity);
+    }
+
+    @Test
+    @Order(20)
+    void givenAssociateHasOnlyRoleWhenRemoveRoleThenThrowBusinessException() {
+        UUID roleId = UUID.randomUUID();
+        RoleEntity role = RoleEntity.builder()
+                .id(2L)
+                .idExternalUuid(roleId)
+                .description("Associate")
+                .authority("ROLE_ASSOCIATE")
+                .build();
+        associateEntity.getRoles().add(role);
+        when(repository.findByIdExternalUuid(associateId)).thenReturn(Optional.of(associateEntity));
+        when(roleService.findById(roleId)).thenReturn(role);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> service.removeRole(associateId, roleId)
+        );
+
+        assertEquals("Associate must have at least one role", exception.getMessage());
+        assertEquals(Set.of(role), associateEntity.getRoles());
+        verify(repository, never()).save(any(AssociateEntity.class));
+    }
+
+    @Test
+    @Order(21)
+    void givenAssociateDoesNotHaveRoleWhenRemoveRoleThenSucceedWithoutRole() {
+        UUID roleId = UUID.randomUUID();
+        RoleEntity role = RoleEntity.builder()
+                .id(2L)
+                .idExternalUuid(roleId)
+                .description("Administrator")
+                .authority("ROLE_ADMIN")
+                .build();
+        when(repository.findByIdExternalUuid(associateId)).thenReturn(Optional.of(associateEntity));
+        when(roleService.findById(roleId)).thenReturn(role);
+        when(repository.save(associateEntity)).thenReturn(associateEntity);
+
+        service.removeRole(associateId, roleId);
+
+        assertEquals(0, associateEntity.getRoles().size());
+        verify(roleService).findById(roleId);
+        verify(repository).save(associateEntity);
+    }
+
+    @Test
+    @Order(22)
+    void givenRoleDoesNotExistWhenRemoveRoleThenThrowRoleNotFoundException() {
+        UUID roleId = UUID.randomUUID();
+        when(repository.findByIdExternalUuid(associateId)).thenReturn(Optional.of(associateEntity));
+        when(roleService.findById(roleId)).thenThrow(new RoleNotFoundException(roleId));
+
+        assertThrows(RoleNotFoundException.class, () -> service.removeRole(associateId, roleId));
+
+        verify(repository).findByIdExternalUuid(associateId);
+        verify(roleService).findById(roleId);
+        verify(repository, never()).save(any(AssociateEntity.class));
     }
 }

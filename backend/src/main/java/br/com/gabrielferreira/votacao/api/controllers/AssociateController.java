@@ -163,4 +163,30 @@ public class AssociateController {
         PageResponse<RoleOutputDTO> pageResponse = roleOutputMapper.toPageDto(roles);
         return ResponseEntity.ok(pageResponse);
     }
+
+    @Operation(summary = "Add a role to an associate")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Role added successfully")
+    })
+    @PutMapping("/{associateId}/roles/{roleId}")
+    public ResponseEntity<Void> addRole(
+            @PathVariable UUID associateId,
+            @PathVariable UUID roleId
+    ) {
+        associateService.addRole(associateId, roleId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Remove a role from an associate")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Role removed successfully")
+    })
+    @DeleteMapping("/{associateId}/roles/{roleId}")
+    public ResponseEntity<Void> removeRole(
+            @PathVariable UUID associateId,
+            @PathVariable UUID roleId
+    ) {
+        associateService.removeRole(associateId, roleId);
+        return ResponseEntity.noContent().build();
+    }
 }

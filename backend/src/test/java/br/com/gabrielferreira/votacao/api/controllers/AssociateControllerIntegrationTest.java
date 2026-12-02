@@ -852,6 +852,89 @@ class AssociateControllerIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(1));
     }
 
+    @Test
+    @Order(30)
+    @SneakyThrows
+    void givenRoleNotAssignedWhenPutAssociateRoleThenReturnNoContentAndAddOnlyOnce() {
+        UUID roleId = roleRepository.findByAuthority("ROLE_ADMIN")
+                .orElseThrow()
+                .getIdExternalUuid();
+        String path = URL + "/" + associateIdInUse + "/roles/" + roleId;
+
+        mockMvc.perform(put(path).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put(path).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+
+        Integer roleCount = jdbcTemplate.queryForObject("""
+                select count(*)
+                from TB_ASSOCIATE_ROLE ar
+                join TB_ASSOCIATE a on a.ID = ar.ASSOCIATE_ID
+                join TB_ROLE r on r.ID = ar.ROLE_ID
+                where a.ID_EXTERNAL_UUID = ? and r.ID_EXTERNAL_UUID = ?
+                """, Integer.class, associateIdInUse, roleId);
+        assertEquals(1, roleCount);
+    }
+
+    @Test
+    @Order(31)
+    @SneakyThrows
+    void givenRoleAssignedWhenDeleteAssociateRoleThenReturnNoContentAndRemoveIdempotently() {
+        UUID roleId = roleRepository.findByAuthority("ROLE_ADMIN")
+                .orElseThrow()
+                .getIdExternalUuid();
+        UUID associateRoleId = roleRepository.findByAuthority("ROLE_ASSOCIATE")
+                .orElseThrow()
+                .getIdExternalUuid();
+        String path = URL + "/" + associateIdInUse + "/roles/" + roleId;
+
+        mockMvc.perform(put(URL + "/" + associateIdInUse + "/roles/" + associateRoleId)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put(path).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete(path).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete(path).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+
+        Integer roleCount = jdbcTemplate.queryForObject("""
+                select count(*)
+                from TB_ASSOCIATE_ROLE ar
+                join TB_ASSOCIATE a on a.ID = ar.ASSOCIATE_ID
+                join TB_ROLE r on r.ID = ar.ROLE_ID
+                where a.ID_EXTERNAL_UUID = ? and r.ID_EXTERNAL_UUID = ?
+                """, Integer.class, associateIdInUse, roleId);
+        assertEquals(0, roleCount);
+    }
+
+    @Test
+    @Order(32)
+    @SneakyThrows
+    void givenAssociateHasOnlyOneRoleWhenDeleteAssociateRoleThenReturnBadRequest() {
+        UUID roleId = roleRepository.findByAuthority("ROLE_ASSOCIATE")
+                .orElseThrow()
+                .getIdExternalUuid();
+
+        mockMvc.perform(put(URL + "/" + associateIdInUse + "/roles/" + roleId)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete(URL + "/" + associateIdInUse + "/roles/" + roleId)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Business Rule Violation"))
+                .andExpect(jsonPath("$.detail").value("Associate must have at least one role"));
+
+        Integer roleCount = jdbcTemplate.queryForObject("""
+                select count(*)
+                from TB_ASSOCIATE_ROLE ar
+                join TB_ASSOCIATE a on a.ID = ar.ASSOCIATE_ID
+                join TB_ROLE r on r.ID = ar.ROLE_ID
+                where a.ID_EXTERNAL_UUID = ? and r.ID_EXTERNAL_UUID = ?
+                """, Integer.class, associateIdInUse, roleId);
+        assertEquals(1, roleCount);
+    }
+
     private String formatDocumentNumber(String documentNumber) {
         return documentNumber.replaceFirst("(\\d{3})(\\d{3})(\\d{3})(\\d{2})", "$1.$2.$3-$4");
     }
