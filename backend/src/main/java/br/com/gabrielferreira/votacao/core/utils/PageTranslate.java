@@ -37,4 +37,13 @@ public class PageTranslate {
         fieldsMapping.put("documentNumber", "documentNumber");
         return fieldsMapping;
     }
+
+    public static Map<String, String> getRolePageableFieldsMapping() {
+        HashMap<String, String> fieldsMapping = new HashMap<>();
+        // DTO - Entity
+        fieldsMapping.put("id", "idExternalUuid");
+        fieldsMapping.put("description", "description");
+        fieldsMapping.put("authority", "authority");
+        return fieldsMapping;
+    }
 }

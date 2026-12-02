@@ -3,20 +3,28 @@ package br.com.gabrielferreira.votacao.domain.services;
 import br.com.gabrielferreira.votacao.domain.entities.RoleEntity;
 import br.com.gabrielferreira.votacao.domain.exceptions.RoleNotFoundException;
 import br.com.gabrielferreira.votacao.domain.repositories.RoleRepository;
+import br.com.gabrielferreira.votacao.domain.specs.RoleSpec;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
-import java.util.Optional;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -104,5 +112,53 @@ class RoleServiceTest {
 
         assertSame(roles, foundRoles);
         verify(repository).findAllByOrderByAuthorityAsc();
+    }
+
+    @Test
+    void givenFiltersAndPageableWhenFindRolesByAssociateIdThenReturnPagedRoles() {
+        UUID associateId = UUID.randomUUID();
+        UUID roleId = UUID.randomUUID();
+        String description = "associate";
+        String authority = "ROLE_ASSOCIATE";
+        Pageable pageable = PageRequest.of(1, 5, Sort.by("authority").ascending());
+        RoleEntity role = RoleEntity.builder()
+                .idExternalUuid(roleId)
+                .description("Associate")
+                .authority(authority)
+                .build();
+        Page<RoleEntity> expectedPage = new PageImpl<>(List.of(role), pageable, 6);
+        when(repository.findAll(any(RoleSpec.class), eq(pageable))).thenReturn(expectedPage);
+
+        Page<RoleEntity> result = service.findRolesByAssociateId(
+                associateId,
+                roleId,
+                description,
+                authority,
+                pageable
+        );
+
+        assertSame(expectedPage, result);
+        assertEquals(6, result.getTotalElements());
+        verify(repository).findAll(any(RoleSpec.class), any(Pageable.class));
+    }
+
+    @Test
+    void givenOptionalFiltersAreNullWhenFindRolesByAssociateIdThenUseRoleSpecification() {
+        UUID associateId = UUID.randomUUID();
+        Pageable pageable = PageRequest.of(0, 5);
+        Page<RoleEntity> expectedPage = Page.empty(pageable);
+        when(repository.findAll(any(RoleSpec.class), eq(pageable))).thenReturn(expectedPage);
+
+        Page<RoleEntity> result = service.findRolesByAssociateId(
+                associateId,
+                null,
+                null,
+                null,
+                pageable
+        );
+
+        assertSame(expectedPage, result);
+        assertEquals(0, result.getTotalElements());
+        verify(repository).findAll(any(RoleSpec.class), any(Pageable.class));
     }
 }

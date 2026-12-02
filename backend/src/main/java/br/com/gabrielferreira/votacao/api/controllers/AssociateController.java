@@ -4,13 +4,17 @@ import br.com.gabrielferreira.votacao.api.dtos.filter.AssociateFilterDTO;
 import br.com.gabrielferreira.votacao.api.dtos.input.AssociateInputDTO;
 import br.com.gabrielferreira.votacao.api.dtos.input.UpdateAssociateInputDTO;
 import br.com.gabrielferreira.votacao.api.dtos.output.AssociateOutputDTO;
+import br.com.gabrielferreira.votacao.api.dtos.output.RoleOutputDTO;
 import br.com.gabrielferreira.votacao.api.dtos.output.page.PageResponse;
 import br.com.gabrielferreira.votacao.api.mappers.associate.input.AssociateInputMapper;
 import br.com.gabrielferreira.votacao.api.mappers.associate.output.AssociateOutputMapper;
+import br.com.gabrielferreira.votacao.api.mappers.role.output.RoleOutputMapper;
 import br.com.gabrielferreira.votacao.core.utils.PageTranslate;
 import br.com.gabrielferreira.votacao.domain.entities.AssociateEntity;
+import br.com.gabrielferreira.votacao.domain.entities.RoleEntity;
 import br.com.gabrielferreira.votacao.domain.repositories.filter.associate.AssociateFilter;
 import br.com.gabrielferreira.votacao.domain.services.AssociateService;
+import br.com.gabrielferreira.votacao.domain.services.RoleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -31,6 +35,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
@@ -44,6 +49,8 @@ public class AssociateController {
     private final AssociateService associateService;
     private final AssociateInputMapper associateInputMapper;
     private final AssociateOutputMapper associateOutputMapper;
+    private final RoleOutputMapper roleOutputMapper;
+    private final RoleService roleService;
 
     @Operation(summary = "Create a new associate")
     @ApiResponses(value = {
@@ -131,6 +138,29 @@ public class AssociateController {
         Page<AssociateEntity> associates = associateService.findAll(associateFilter, pageable);
 
         PageResponse<AssociateOutputDTO> pageResponse = associateOutputMapper.toPageDto(associates);
+        return ResponseEntity.ok(pageResponse);
+    }
+
+    @Operation(summary = "Get roles for an associate with optional filters")
+    @ApiResponses(value = {
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Associate roles found successfully"
+            )
+    })
+    @GetMapping("/{associateId}/roles")
+    public ResponseEntity<PageResponse<RoleOutputDTO>> findRolesByAssociateId(
+            @PathVariable UUID associateId,
+            @RequestParam(required = false) UUID id,
+            @RequestParam(required = false) String description,
+            @RequestParam(required = false) String authority,
+            @ParameterObject @PageableDefault(size = 5, sort = "description", direction = Sort.Direction.ASC)
+            Pageable pageable
+    ) {
+        pageable = PageTranslate.toPageable(pageable, PageTranslate.getRolePageableFieldsMapping());
+        Page<RoleEntity> roles = roleService.findRolesByAssociateId(associateId, id, description, authority, pageable);
+
+        PageResponse<RoleOutputDTO> pageResponse = roleOutputMapper.toPageDto(roles);
         return ResponseEntity.ok(pageResponse);
     }
 }

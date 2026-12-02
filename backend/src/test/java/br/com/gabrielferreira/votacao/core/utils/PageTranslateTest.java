@@ -86,4 +86,14 @@ class PageTranslateTest {
         assertEquals("email", mapping.get("email"));
         assertEquals("documentNumber", mapping.get("documentNumber"));
     }
+
+    @Test
+    void givenRolePageableFieldsMappingWhenCalledThenReturnMapping() {
+        Map<String, String> mapping = PageTranslate.getRolePageableFieldsMapping();
+
+        assertNotNull(mapping);
+        assertEquals("idExternalUuid", mapping.get("id"));
+        assertEquals("description", mapping.get("description"));
+        assertEquals("authority", mapping.get("authority"));
+    }
 }
