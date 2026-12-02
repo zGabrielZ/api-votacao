@@ -20,7 +20,7 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
-@ToString(exclude = "password")
+@ToString(exclude = {"password", "roles"})
 public class AssociateEntity implements Serializable {
 
     @Serial
