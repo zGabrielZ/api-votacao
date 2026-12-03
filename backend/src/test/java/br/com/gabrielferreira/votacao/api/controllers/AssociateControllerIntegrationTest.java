@@ -2,7 +2,6 @@ package br.com.gabrielferreira.votacao.api.controllers;
 
 import br.com.gabrielferreira.votacao.api.dtos.input.AssociateInputDTO;
 import br.com.gabrielferreira.votacao.api.dtos.input.UpdateAssociateInputDTO;
-import br.com.gabrielferreira.votacao.domain.repositories.RoleRepository;
 import br.com.gabrielferreira.votacao.utils.DocumentUtils;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,7 +22,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.UUID;
 
-import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -50,9 +48,6 @@ class AssociateControllerIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private RoleRepository roleRepository;
 
     private UUID associateIdInUse;
 
@@ -816,123 +811,6 @@ class AssociateControllerIntegrationTest {
                 .andExpect(jsonPath("$.detail").value(
                         "The property 'unknownProperty' does not exist. Correct or remove this property and try again."
                 ));
-    }
-
-    @Test
-    @Order(29)
-    @SneakyThrows
-    void givenAssociateWithRolesWhenGetRolesThenReturnPagedAndFilteredRoles() {
-        AssociateInputDTO inputDTO = AssociateInputDTO.builder()
-                .name("Roles Test")
-                .email("roles.test@email.com")
-                .password("Password@123")
-                .documentNumber(DocumentUtils.generateCpf())
-                .build();
-        MvcResult createResult = mockMvc.perform(post(URL)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(inputDTO))
-                        .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isCreated())
-                .andReturn();
-        UUID associateId = UUID.fromString(
-                objectMapper.readTree(createResult.getResponse().getContentAsString()).get("id").asString()
-        );
-        UUID roleId = roleRepository.findByAuthority("ROLE_ASSOCIATE").orElseThrow().getIdExternalUuid();
-
-        mockMvc.perform(get(URL + "/" + associateId + "/roles")
-                        .param("id", roleId.toString())
-                        .param("description", "associate")
-                        .param("authority", "associate")
-                        .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content", hasSize(1)))
-                .andExpect(jsonPath("$.content[0].authority").value("ROLE_ASSOCIATE"))
-                .andExpect(jsonPath("$.size").value(5))
-                .andExpect(jsonPath("$.number").value(0))
-                .andExpect(jsonPath("$.totalElements").value(1));
-    }
-
-    @Test
-    @Order(30)
-    @SneakyThrows
-    void givenRoleNotAssignedWhenPutAssociateRoleThenReturnNoContentAndAddOnlyOnce() {
-        UUID roleId = roleRepository.findByAuthority("ROLE_ADMIN")
-                .orElseThrow()
-                .getIdExternalUuid();
-        String path = URL + "/" + associateIdInUse + "/roles/" + roleId;
-
-        mockMvc.perform(put(path).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
-        mockMvc.perform(put(path).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
-
-        Integer roleCount = jdbcTemplate.queryForObject("""
-                select count(*)
-                from TB_ASSOCIATE_ROLE ar
-                join TB_ASSOCIATE a on a.ID = ar.ASSOCIATE_ID
-                join TB_ROLE r on r.ID = ar.ROLE_ID
-                where a.ID_EXTERNAL_UUID = ? and r.ID_EXTERNAL_UUID = ?
-                """, Integer.class, associateIdInUse, roleId);
-        assertEquals(1, roleCount);
-    }
-
-    @Test
-    @Order(31)
-    @SneakyThrows
-    void givenRoleAssignedWhenDeleteAssociateRoleThenReturnNoContentAndRemoveIdempotently() {
-        UUID roleId = roleRepository.findByAuthority("ROLE_ADMIN")
-                .orElseThrow()
-                .getIdExternalUuid();
-        UUID associateRoleId = roleRepository.findByAuthority("ROLE_ASSOCIATE")
-                .orElseThrow()
-                .getIdExternalUuid();
-        String path = URL + "/" + associateIdInUse + "/roles/" + roleId;
-
-        mockMvc.perform(put(URL + "/" + associateIdInUse + "/roles/" + associateRoleId)
-                        .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
-        mockMvc.perform(put(path).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
-        mockMvc.perform(delete(path).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
-        mockMvc.perform(delete(path).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
-
-        Integer roleCount = jdbcTemplate.queryForObject("""
-                select count(*)
-                from TB_ASSOCIATE_ROLE ar
-                join TB_ASSOCIATE a on a.ID = ar.ASSOCIATE_ID
-                join TB_ROLE r on r.ID = ar.ROLE_ID
-                where a.ID_EXTERNAL_UUID = ? and r.ID_EXTERNAL_UUID = ?
-                """, Integer.class, associateIdInUse, roleId);
-        assertEquals(0, roleCount);
-    }
-
-    @Test
-    @Order(32)
-    @SneakyThrows
-    void givenAssociateHasOnlyOneRoleWhenDeleteAssociateRoleThenReturnBadRequest() {
-        UUID roleId = roleRepository.findByAuthority("ROLE_ASSOCIATE")
-                .orElseThrow()
-                .getIdExternalUuid();
-
-        mockMvc.perform(put(URL + "/" + associateIdInUse + "/roles/" + roleId)
-                        .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isNoContent());
-        mockMvc.perform(delete(URL + "/" + associateIdInUse + "/roles/" + roleId)
-                        .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Business Rule Violation"))
-                .andExpect(jsonPath("$.detail").value("Associate must have at least one role"));
-
-        Integer roleCount = jdbcTemplate.queryForObject("""
-                select count(*)
-                from TB_ASSOCIATE_ROLE ar
-                join TB_ASSOCIATE a on a.ID = ar.ASSOCIATE_ID
-                join TB_ROLE r on r.ID = ar.ROLE_ID
-                where a.ID_EXTERNAL_UUID = ? and r.ID_EXTERNAL_UUID = ?
-                """, Integer.class, associateIdInUse, roleId);
-        assertEquals(1, roleCount);
     }
 
     private String formatDocumentNumber(String documentNumber) {

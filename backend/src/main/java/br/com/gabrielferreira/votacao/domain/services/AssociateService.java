@@ -5,6 +5,7 @@ import br.com.gabrielferreira.votacao.domain.entities.RoleEntity;
 import br.com.gabrielferreira.votacao.domain.exceptions.AssociateNotFoundException;
 import br.com.gabrielferreira.votacao.domain.exceptions.BusinessException;
 import br.com.gabrielferreira.votacao.domain.exceptions.EntityInUseException;
+import br.com.gabrielferreira.votacao.domain.exceptions.RoleNotFoundException;
 import br.com.gabrielferreira.votacao.domain.repositories.AssociateRepository;
 import br.com.gabrielferreira.votacao.domain.repositories.filter.associate.AssociateFilter;
 import br.com.gabrielferreira.votacao.domain.repositories.projection.AssociateDuplicateCheck;
@@ -54,6 +55,11 @@ public class AssociateService {
                 .orElseThrow(() -> new AssociateNotFoundException(id));
         log.info("Found associate : {}", associateEntity);
         return associateEntity;
+    }
+
+    public RoleEntity findRole(UUID associateId, UUID roleId) {
+        return repository.findRoleByAssociateIdAndRoleId(associateId, roleId)
+                .orElseThrow(() -> new RoleNotFoundException(roleId));
     }
 
     @Transactional

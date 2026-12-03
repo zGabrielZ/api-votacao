@@ -526,4 +526,39 @@ class AssociateServiceTest {
         verify(roleService).findById(roleId);
         verify(repository, never()).save(any(AssociateEntity.class));
     }
+
+    @Test
+    @Order(23)
+    void givenAssociateHasRoleWhenFindRoleThenReturnRole() {
+        UUID roleId = UUID.fromString("55555555-5555-4555-8555-555555555555");
+        RoleEntity role = RoleEntity.builder()
+                .id(2L)
+                .idExternalUuid(roleId)
+                .description("Administrator")
+                .authority("ROLE_ADMIN")
+                .build();
+        when(repository.findRoleByAssociateIdAndRoleId(associateId, roleId))
+                .thenReturn(Optional.of(role));
+
+        RoleEntity found = service.findRole(associateId, roleId);
+
+        assertEquals(role, found);
+        verify(repository).findRoleByAssociateIdAndRoleId(associateId, roleId);
+    }
+
+    @Test
+    @Order(24)
+    void givenAssociateDoesNotHaveRoleWhenFindRoleThenThrowRoleNotFoundException() {
+        UUID roleId = UUID.fromString("55555555-5555-4555-8555-555555555555");
+        when(repository.findRoleByAssociateIdAndRoleId(associateId, roleId))
+                .thenReturn(Optional.empty());
+
+        RoleNotFoundException exception = assertThrows(
+                RoleNotFoundException.class,
+                () -> service.findRole(associateId, roleId)
+        );
+
+        assertEquals("Role not found with ID: " + roleId, exception.getMessage());
+        verify(repository).findRoleByAssociateIdAndRoleId(associateId, roleId);
+    }
 }

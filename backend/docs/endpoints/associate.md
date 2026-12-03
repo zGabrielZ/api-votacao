@@ -13,9 +13,21 @@ Associates are the people registered in the system. This resource supports creat
 | `PUT` | `/v1/associates/{associateId}` | Update name, email, and password | `200 OK` |
 | `DELETE` | `/v1/associates/{associateId}` | Delete an associate | `204 No Content` |
 | `POST` | `/v1/associates/search` | Search with filters and pagination | `200 OK` |
+
+## Associate roles
+
+Role assignment operations and role lookups are handled by `AssociateRolesController`:
+
+| Method | Path | Description | Success |
+|---|---|---|---|
 | `GET` | `/v1/associates/{associateId}/roles` | List an associate's roles with filters and pagination | `200 OK` |
+| `GET` | `/v1/associates/{associateId}/roles/{roleId}` | Retrieve a specific role assigned to an associate | `200 OK` |
 | `PUT` | `/v1/associates/{associateId}/roles/{roleId}` | Assign a role | `204 No Content` |
 | `DELETE` | `/v1/associates/{associateId}/roles/{roleId}` | Remove a role assignment | `204 No Content` |
+
+The collection route accepts optional `id` (UUID), `description`, and `authority` filters. Description and authority use partial, case-insensitive matching. Pagination uses Spring Data parameters, with a default size of `5` and ascending sort by `description`. The response uses the same page structure shown above, with role items containing `id`, `description`, and `authority`.
+
+The role-specific `GET` returns the role object directly. If either the associate does not exist or the role is not assigned to that associate, the API responds with `404 Not Found`. Removing an associate's last role is not allowed and returns `400 Bad Request`.
 
 ## Create an associate
 
@@ -106,20 +118,6 @@ Pagination parameters follow Spring Data conventions: `page` is zero-based, `siz
   "number": 0
 }
 ```
-
-## An associate's roles
-
-`GET /v1/associates/{associateId}/roles` lists the roles assigned to an associate. It accepts optional `id` (UUID), `description`, and `authority` filters; description and authority use partial, case-insensitive matching. Pagination uses Spring Data parameters, with a default size of `5` and ascending sort by `description`. The response uses the same page structure shown above, with items in this format:
-
-```json
-{
-  "id": "123e4567-e89b-12d3-a456-426614174000",
-  "description": "Associate",
-  "authority": "ROLE_ASSOCIATE"
-}
-```
-
-`PUT /v1/associates/{associateId}/roles/{roleId}` assigns the role; `DELETE` on the same path removes the assignment. Both return `204 No Content`. A missing associate or role results in `404`; removing an associate's last role is not allowed (`400`).
 
 ## Code flow and errors
 
